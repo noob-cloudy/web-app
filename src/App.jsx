@@ -2,8 +2,6 @@
 import { useState } from 'react'
 import './App.css'
 
-const R = 8.314462618
-
 const variables = [
   { key: 'P', name: 'Pressure', symbol: 'P' },
   { key: 'V', name: 'Volume', symbol: 'V' },
@@ -18,6 +16,7 @@ const unitOptions = {
   T: ['K', '°C', '°F'],
 }
 
+// Convert all values to SI units
 const toSI = (key, value, unit) => {
   if (key === 'P') {
     const factors = {
@@ -59,6 +58,7 @@ const toSI = (key, value, unit) => {
   return value
 }
 
+// Convert SI values back to selected units
 const fromSI = (key, value, unit) => {
   if (key === 'P') {
     const factors = {
@@ -100,6 +100,30 @@ const fromSI = (key, value, unit) => {
   return value
 }
 
+// Calculate R based on selected units
+const getGasConstant = (pressureUnit, volumeUnit) => {
+  const pressureFactors = {
+    atm: 101325,
+    mmHg: 133.322368,
+    torr: 133.322368,
+    Pa: 1,
+    kPa: 1000,
+    bar: 100000,
+  }
+
+  const volumeFactors = {
+    L: 0.001,
+    mL: 0.000001,
+    'm³': 1,
+    'cm³': 0.000001,
+  }
+
+  return (
+    8.314462618 /
+    (pressureFactors[pressureUnit] * volumeFactors[volumeUnit])
+  )
+}
+
 function App() {
   const [values, setValues] = useState({
     P: '',
@@ -118,8 +142,10 @@ function App() {
   const [solution, setSolution] = useState(null)
   const [error, setError] = useState('')
 
+  const R = getGasConstant(units.P, units.V)
+
   const handleValueChange = (key, value) => {
-    setValues((previous) => ({
+    setValues(previous => ({
       ...previous,
       [key]: value,
     }))
@@ -128,7 +154,7 @@ function App() {
   }
 
   const handleUnitChange = (key, unit) => {
-    setUnits((previous) => ({
+    setUnits(previous => ({
       ...previous,
       [key]: unit,
     }))
@@ -141,7 +167,7 @@ function App() {
     setSolution(null)
 
     const missing = variables.filter(
-      (item) => values[item.key].trim() === ''
+      item => values[item.key].trim() === ''
     )
 
     if (missing.length !== 1) {
@@ -150,10 +176,7 @@ function App() {
     }
 
     const unknown = missing[0].key
-    const known = variables.filter(
-      (item) => item.key !== unknown
-    )
-
+    const known = variables.filter(item => item.key !== unknown)
     const converted = {}
 
     for (const item of known) {
@@ -167,7 +190,10 @@ function App() {
 
       const siValue = toSI(key, number, units[key])
 
-      if (siValue <= 0 || !Number.isFinite(siValue)) {
+      if (
+        !Number.isFinite(siValue) ||
+        (key === 'T' ? siValue <= 0 : siValue <= 0)
+      ) {
         setError(`${item.name} must be greater than zero. Temperature must be above absolute zero.`)
         return
       }
@@ -176,26 +202,27 @@ function App() {
     }
 
     const { P, V, n, T } = converted
+
     let answer
     let formula
     let substitution
 
     if (unknown === 'P') {
-      answer = (n * R * T) / V
+      answer = (n * 8.314462618 * T) / V
       formula = 'P = nRT / V'
-      substitution = `P = (${n} × ${R} × ${T}) / ${V}`
+      substitution = `P = (${n} × 8.314462618 × ${T}) / ${V}`
     } else if (unknown === 'V') {
-      answer = (n * R * T) / P
+      answer = (n * 8.314462618 * T) / P
       formula = 'V = nRT / P'
-      substitution = `V = (${n} × ${R} × ${T}) / ${P}`
+      substitution = `V = (${n} × 8.314462618 × ${T}) / ${P}`
     } else if (unknown === 'n') {
-      answer = (P * V) / (R * T)
+      answer = (P * V) / (8.314462618 * T)
       formula = 'n = PV / RT'
-      substitution = `n = (${P} × ${V}) / (${R} × ${T})`
+      substitution = `n = (${P} × ${V}) / (8.314462618 × ${T})`
     } else {
-      answer = (P * V) / (n * R)
+      answer = (P * V) / (n * 8.314462618)
       formula = 'T = PV / nR'
-      substitution = `T = (${P} × ${V}) / (${n} × ${R})`
+      substitution = `T = (${P} × ${V}) / (${n} × 8.314462618)`
     }
 
     if (!Number.isFinite(answer) || answer <= 0) {
@@ -212,7 +239,7 @@ function App() {
 
     const formattedAnswer = Number(finalAnswer.toPrecision(8))
 
-    setValues((previous) => ({
+    setValues(previous => ({
       ...previous,
       [unknown]: String(formattedAnswer),
     }))
@@ -259,6 +286,7 @@ function App() {
           <span>P</span> <span>V</span> = <span>n</span>
           <span>R</span> <span>T</span>
         </div>
+
         <p className="equation-caption">
           Pressure × Volume = Moles × Gas constant × Temperature
         </p>
@@ -274,7 +302,7 @@ function App() {
         </div>
 
         <div className="input-grid">
-          {variables.map((item) => (
+          {variables.map(item => (
             <div className="input-group" key={item.key}>
               <label htmlFor={`input-${item.key}`}>
                 <span className="variable-symbol">
@@ -289,7 +317,7 @@ function App() {
                 step="any"
                 placeholder="Enter value"
                 value={values[item.key]}
-                onChange={(event) =>
+                onChange={event =>
                   handleValueChange(item.key, event.target.value)
                 }
               />
@@ -297,11 +325,11 @@ function App() {
               <select
                 aria-label={`${item.name} unit`}
                 value={units[item.key]}
-                onChange={(event) =>
+                onChange={event =>
                   handleUnitChange(item.key, event.target.value)
                 }
               >
-                {unitOptions[item.key].map((unit) => (
+                {unitOptions[item.key].map(unit => (
                   <option key={unit} value={unit}>
                     {unit}
                   </option>
@@ -313,7 +341,7 @@ function App() {
 
         <div className="constant-note">
           <span>ⓘ</span>
-          Gas constant used: R = 8.314462618 Pa·m³/(mol·K)
+          Gas constant used: R = {R.toPrecision(9)} {units.P}·{units.V}/(mol·K)
         </div>
 
         {error && (
@@ -343,13 +371,16 @@ function App() {
           </div>
 
           <div className="answer-panel">
-            <p>Calculated {variables.find((v) => v.key === solution.unknown).name}</p>
+            <p>
+              Calculated {variables.find(v => v.key === solution.unknown).name}
+            </p>
             <div className="answer-value">
               {solution.answer} <span>{solution.unit}</span>
             </div>
           </div>
 
           <h4>Step-by-step solution</h4>
+
           <div className="solution-step">
             <span>01</span>
             <div>
@@ -378,9 +409,7 @@ function App() {
             <span>04</span>
             <div>
               <strong>Final answer</strong>
-              <p>
-                {solution.answer} {solution.unit}
-              </p>
+              <p>{solution.answer} {solution.unit}</p>
             </div>
           </div>
 
